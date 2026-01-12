@@ -1,0 +1,95 @@
+
+CREATE TABLE financial_transactions (
+    transaction_id INT PRIMARY KEY,
+    transaction_date DATE,
+    account_id INT,
+    region VARCHAR(50),
+    transaction_type VARCHAR(30),
+    amount DECIMAL(12,2)
+);
+
+INSERT INTO financial_transactions VALUES
+(1, '2023-01-15', 101, 'North', 'Credit', 5000),
+(2, '2023-01-20', 102, 'South', 'Debit', 3000),
+(3, '2023-02-10', 101, 'North', 'Credit', 7000),
+(4, '2023-02-18', 103, 'East', 'Credit', 4000),
+(5, '2023-03-05', 104, 'West', 'Debit', 6000),
+(6, '2023-03-12', 102, 'South', 'Credit', 8000),
+(7, '2023-04-01', 105, 'North', 'Credit', 9000),
+(8, '2023-04-15', 103, 'East', 'Debit', 2000);
+
+WITH monthly_revenue AS (
+    SELECT
+        DATE_FORMAT(transaction_date, '%Y-%m-01') AS month,
+        SUM(amount) AS total_revenue
+    FROM financial_transactions
+    GROUP BY month
+)
+SELECT
+    month,
+    total_revenue
+FROM monthly_revenue
+ORDER BY month;
+
+
+WITH monthly_revenue AS (
+    SELECT
+        DATE_FORMAT(transaction_date, '%Y-%m-01') AS month,
+        SUM(amount) AS total_revenue
+    FROM financial_transactions
+    GROUP BY month
+)
+SELECT
+    month,
+    total_revenue,
+    LAG(total_revenue) OVER (ORDER BY month) AS previous_month_revenue,
+    ROUND(
+        (total_revenue - LAG(total_revenue) OVER (ORDER BY month)) /
+        LAG(total_revenue) OVER (ORDER BY month) * 100, 2
+    ) AS growth_percentage
+FROM monthly_revenue;
+
+WITH regional_revenue AS (
+    SELECT
+        region,
+        SUM(amount) AS total_revenue
+    FROM financial_transactions
+    GROUP BY region
+)
+SELECT
+    region,
+    total_revenue,
+    RANK() OVER (ORDER BY total_revenue DESC) AS revenue_rank
+FROM regional_revenue;
+
+
+SELECT
+    region,
+    SUM(amount) AS regional_revenue
+FROM financial_transactions
+GROUP BY region
+HAVING SUM(amount) >
+(
+    SELECT AVG(region_total)
+    FROM (
+        SELECT SUM(amount) AS region_total
+        FROM financial_transactions
+        GROUP BY region
+    ) avg_table
+);
+
+WITH monthly_region_revenue AS (
+    SELECT
+        DATE_FORMAT(transaction_date, '%Y-%m-01') AS month,
+        region,
+        SUM(amount) AS monthly_revenue
+    FROM financial_transactions
+    GROUP BY month, region
+)
+SELECT
+    month,
+    region,
+    monthly_revenue,
+    RANK() OVER (PARTITION BY month ORDER BY monthly_revenue DESC) AS region_rank_in_month
+FROM monthly_region_revenue
+ORDER BY month, region_rank_in_month;
